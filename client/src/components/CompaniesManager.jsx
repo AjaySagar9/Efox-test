@@ -1,4 +1,14 @@
 import { useMemo, useState } from 'react';
+import {
+  IconEdit,
+  IconFileText,
+  IconMapPin,
+  IconPackage,
+  IconPhone,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+} from './Icons.jsx';
 
 const EMPTY_COMPANY = {
   name: '',
@@ -7,6 +17,13 @@ const EMPTY_COMPANY = {
   email: '',
   gstin: '',
 };
+
+function getInitials(name = '') {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CO';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
 
 export default function CompaniesManager({
   companies,
@@ -145,7 +162,7 @@ export default function CompaniesManager({
         )}
 
         <form onSubmit={handleSubmit} noValidate>
-          <div className="form-grid-2-equal">
+          <div className="form-grid-2-equal" style={{ marginBottom: '16px' }}>
             <div className="form-field">
               <label htmlFor="companyName">
                 Company Name <span className="required">*</span>
@@ -223,7 +240,8 @@ export default function CompaniesManager({
               </button>
             )}
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Saving...' : editingCompany ? 'Update Company' : 'Add Company'}
+              <IconPlus size={15} />
+              <span>{saving ? 'Saving...' : editingCompany ? 'Update Company' : 'Add Company'}</span>
             </button>
           </div>
         </form>
@@ -233,9 +251,12 @@ export default function CompaniesManager({
         <div className="card-header">
           <div>
             <h2>Saved Companies ({companies.length})</h2>
-            <p className="muted-text">Click Manage Products to add items or Create Quotation directly.</p>
+            <p className="muted-text">Manage company catalogs or start a quotation directly.</p>
           </div>
-          <div style={{ width: '260px', maxWidth: '100%' }}>
+          <div className="search-input-wrap" style={{ width: '260px', maxWidth: '100%', marginBottom: 0 }}>
+            <span className="search-icon">
+              <IconSearch size={15} />
+            </span>
             <input
               type="search"
               aria-label="Search companies"
@@ -259,7 +280,8 @@ export default function CompaniesManager({
             {filtered.map((company) => (
               <article key={company._id} className="entity-card">
                 <div className="entity-card-top">
-                  <div>
+                  <div className="company-avatar">{getInitials(company.name)}</div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <h3>{company.name}</h3>
                     <span className="company-pill">
                       {company.productCount || 0}{' '}
@@ -269,21 +291,19 @@ export default function CompaniesManager({
                 </div>
 
                 <div className="entity-card-meta">
-                  <div>
-                    <strong>Contact:</strong> {company.contactNo}
+                  <div className="meta-icon-line">
+                    <IconPhone size={14} />
+                    <span>{company.contactNo}</span>
                   </div>
-                  <div>
-                    <strong>Address:</strong> {company.address}
+                  <div className="meta-icon-line">
+                    <IconMapPin size={14} />
+                    <span>{company.address}</span>
                   </div>
                   {company.email && (
-                    <div>
-                      <strong>Email:</strong> {company.email}
-                    </div>
+                    <div className="muted-small">Email: {company.email}</div>
                   )}
                   {company.gstin && (
-                    <div>
-                      <strong>GSTIN:</strong> {company.gstin}
-                    </div>
+                    <div className="muted-small">GSTIN: {company.gstin}</div>
                   )}
                 </div>
 
@@ -293,21 +313,24 @@ export default function CompaniesManager({
                     className="btn btn-outline btn-xs"
                     onClick={() => onOpenCompanyProducts(company._id)}
                   >
-                    Manage Products
+                    <IconPackage size={13} />
+                    <span>Products</span>
                   </button>
                   <button
                     type="button"
                     className="btn btn-primary btn-xs"
                     onClick={() => onStartQuotationWithCompany(company._id)}
                   >
-                    Create Quotation
+                    <IconFileText size={13} />
+                    <span>Create Quote</span>
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-xs"
                     onClick={() => startEdit(company)}
                   >
-                    Edit
+                    <IconEdit size={13} />
+                    <span>Edit</span>
                   </button>
                   <button
                     type="button"
@@ -315,7 +338,8 @@ export default function CompaniesManager({
                     disabled={deletingId === company._id}
                     onClick={() => handleDelete(company)}
                   >
-                    {deletingId === company._id ? 'Deleting...' : 'Delete'}
+                    <IconTrash size={13} />
+                    <span>{deletingId === company._id ? '...' : 'Delete'}</span>
                   </button>
                 </div>
               </article>

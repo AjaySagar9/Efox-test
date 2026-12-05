@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatINR } from '../utils/calculations.js';
+import { IconEdit, IconSearch, IconTrash } from './Icons.jsx';
 
 export default function QuotationList({
   quotations,
@@ -29,16 +30,19 @@ export default function QuotationList({
         <div>
           <h2>Saved Quotations</h2>
           <p className="muted-text">
-            {quotations.length} {quotations.length === 1 ? 'quotation' : 'quotations'} stored in MongoDB
+            {quotations.length} {quotations.length === 1 ? 'record' : 'records'} in database
           </p>
         </div>
       </div>
 
-      <div className="search-box">
+      <div className="search-input-wrap">
+        <span className="search-icon">
+          <IconSearch size={15} />
+        </span>
         <input
           type="search"
           aria-label="Search saved quotations"
-          placeholder="Search customer or QT#..."
+          placeholder="Search customer, company, QT#..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -49,7 +53,7 @@ export default function QuotationList({
       ) : filtered.length === 0 ? (
         <div className="list-placeholder">
           {quotations.length === 0
-            ? 'No quotations saved yet. Create and save one on the left.'
+            ? 'No quotations saved yet. Create one to get started.'
             : 'No matching quotations found.'}
         </div>
       ) : (
@@ -67,7 +71,7 @@ export default function QuotationList({
                   onClick={() => onSelect(q._id)}
                 >
                   <div className="quotation-item-top">
-                    <span className="qt-number">{q.quotationNumber}</span>
+                    <span className="qt-number-badge">{q.quotationNumber}</span>
                     <span className="qt-total tabular-num">
                       {formatINR(q.grandTotal)}
                     </span>
@@ -77,7 +81,7 @@ export default function QuotationList({
                     <div className="qt-company-tag">{q.companySnapshot.name}</div>
                   )}
                   <div className="qt-meta">
-                    <span>Date: {q.quotationDate}</span>
+                    <span>{q.quotationDate}</span>
                     <span>
                       {q.items?.length || 0}{' '}
                       {(q.items?.length || 0) === 1 ? 'item' : 'items'} • GST {q.gstRate}%
@@ -91,14 +95,15 @@ export default function QuotationList({
                     className="btn btn-outline btn-xs"
                     onClick={() => onSelect(q._id)}
                   >
-                    Open
+                    View
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-xs"
                     onClick={() => onEdit(q)}
                   >
-                    Edit
+                    <IconEdit size={13} />
+                    <span>Edit</span>
                   </button>
                   <button
                     type="button"
@@ -106,7 +111,8 @@ export default function QuotationList({
                     disabled={deletingId === q._id}
                     onClick={() => onDelete(q)}
                   >
-                    {deletingId === q._id ? 'Deleting...' : 'Delete'}
+                    <IconTrash size={13} />
+                    <span>{deletingId === q._id ? '...' : 'Delete'}</span>
                   </button>
                 </div>
               </li>

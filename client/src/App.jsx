@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createQuotation,
   deleteQuotation,
@@ -18,7 +18,9 @@ import {
   fetchProducts,
   updateProduct,
 } from './api/products.js';
+import { formatINR } from './utils/calculations.js';
 import CompaniesManager from './components/CompaniesManager.jsx';
+import { IconBuilding, IconFileText, IconPackage, IconPlus } from './components/Icons.jsx';
 import ProductsManager from './components/ProductsManager.jsx';
 import QuotationDetail from './components/QuotationDetail.jsx';
 import QuotationForm from './components/QuotationForm.jsx';
@@ -62,6 +64,11 @@ export default function App() {
   const [selectedCompanyForProducts, setSelectedCompanyForProducts] = useState('');
   const [preselectedCompanyForQuote, setPreselectedCompanyForQuote] = useState('');
   const [banner, setBanner] = useState(null);
+
+  const totalQuotedValue = useMemo(
+    () => quotations.reduce((sum, q) => sum + (Number(q.grandTotal) || 0), 0),
+    [quotations]
+  );
 
   const loadQuotations = useCallback(async () => {
     setListLoading(true);
@@ -325,6 +332,7 @@ export default function App() {
           setBanner(null);
           setActiveTab(tab);
         }}
+        onNewQuotation={() => handleStartNew('')}
         counts={{
           quotations: quotations.length,
           companies: companies.length,
@@ -340,30 +348,103 @@ export default function App() {
                 {activeTab === 'quotations'
                   ? 'Quotation Management'
                   : activeTab === 'companies'
-                  ? 'Company Directory'
-                  : 'Company Products'}
+                  ? 'Companies Directory'
+                  : 'Products & Services Catalog'}
               </h1>
               <p className="header-subtitle">
                 {activeTab === 'quotations'
-                  ? 'Select a company and its products, calculate INR + GST, and save quotations'
+                  ? 'Select a company and its products, calculate INR + GST, and issue quotations'
                   : activeTab === 'companies'
-                  ? 'Add multiple companies with address and contact details'
-                  : 'Add multiple products & rates for each saved company'}
+                  ? 'Manage company profiles, billing addresses, and contact numbers'
+                  : 'Organize products and INR unit rates under each saved company'}
               </p>
             </div>
-            {activeTab === 'quotations' && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => handleStartNew('')}
-              >
-                + New Quotation
-              </button>
-            )}
+            <div className="header-actions">
+              {activeTab === 'quotations' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleStartNew('')}
+                >
+                  <IconPlus size={16} />
+                  <span>New Quotation</span>
+                </button>
+              )}
+              {activeTab === 'companies' && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setActiveTab('products')}
+                >
+                  <IconPackage size={16} />
+                  <span>Manage Products</span>
+                </button>
+              )}
+              {activeTab === 'products' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleStartNew(selectedCompanyForProducts)}
+                >
+                  <IconFileText size={16} />
+                  <span>Create Quotation</span>
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
         <main className="workspace-main">
+          <section className="kpi-strip no-print" aria-label="Workspace summary">
+            <div className="kpi-card">
+              <div className="kpi-icon kpi-blue">
+                <IconFileText size={18} />
+              </div>
+              <div>
+                <div className="kpi-label">Saved Quotations</div>
+                <div className="kpi-value tabular-num">{quotations.length}</div>
+              </div>
+            </div>
+
+            <div className="kpi-card">
+              <div className="kpi-icon kpi-green">
+                <span className="inr-glyph">₹</span>
+              </div>
+              <div>
+                <div className="kpi-label">Total Quoted Value</div>
+                <div className="kpi-value tabular-num">{formatINR(totalQuotedValue)}</div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="kpi-card kpi-clickable"
+              onClick={() => setActiveTab('companies')}
+            >
+              <div className="kpi-icon kpi-indigo">
+                <IconBuilding size={18} />
+              </div>
+              <div>
+                <div className="kpi-label">Companies</div>
+                <div className="kpi-value tabular-num">{companies.length}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="kpi-card kpi-clickable"
+              onClick={() => setActiveTab('products')}
+            >
+              <div className="kpi-icon kpi-amber">
+                <IconPackage size={18} />
+              </div>
+              <div>
+                <div className="kpi-label">Catalog Products</div>
+                <div className="kpi-value tabular-num">{products.length}</div>
+              </div>
+            </button>
+          </section>
+
           {banner && (
             <div
               className={`alert no-print ${

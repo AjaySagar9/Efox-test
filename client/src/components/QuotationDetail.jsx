@@ -1,4 +1,5 @@
 import { formatINR } from '../utils/calculations.js';
+import { IconArrowLeft, IconEdit, IconMapPin, IconPhone, IconPrinter, IconTrash } from './Icons.jsx';
 
 export default function QuotationDetail({
   quotation,
@@ -28,18 +29,21 @@ export default function QuotationDetail({
     <section className="card detail-card">
       <div className="detail-toolbar no-print">
         <button type="button" className="btn btn-secondary" onClick={onCreateNew}>
-          ← New Quotation
+          <IconArrowLeft size={15} />
+          <span>New Quotation</span>
         </button>
         <div className="detail-toolbar-right">
           <button type="button" className="btn btn-outline" onClick={handlePrint}>
-            Print Quotation
+            <IconPrinter size={15} />
+            <span>Print Quotation</span>
           </button>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => onEdit(quotation)}
           >
-            Edit
+            <IconEdit size={15} />
+            <span>Edit</span>
           </button>
           <button
             type="button"
@@ -47,29 +51,45 @@ export default function QuotationDetail({
             disabled={deleting}
             onClick={() => onDelete(quotation)}
           >
-            {deleting ? 'Deleting...' : 'Delete'}
+            <IconTrash size={15} />
+            <span>{deleting ? 'Deleting...' : 'Delete'}</span>
           </button>
         </div>
       </div>
 
       <div className="printable-sheet">
-        <div className="detail-banner">
-          <div>
-            <span className="badge">QUOTATION</span>
-            <h2>{quotation.quotationNumber}</h2>
+        <div className="invoice-doc-header">
+          <div className="invoice-brand-col">
+            <span className="badge">COMMERCIAL QUOTATION</span>
+            <h2>{quotation.companySnapshot?.name || 'Service Quotation'}</h2>
+            {quotation.companySnapshot?.name && (
+              <div className="invoice-company-contact">
+                {quotation.companySnapshot.address && (
+                  <span>
+                    <IconMapPin size={13} /> {quotation.companySnapshot.address}
+                  </span>
+                )}
+                {quotation.companySnapshot.contactNo && (
+                  <span>
+                    <IconPhone size={13} /> {quotation.companySnapshot.contactNo}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-          <div className="detail-dates">
-            <div>
-              <span className="meta-label">Quotation Date</span>
+
+          <div className="invoice-meta-box">
+            <div className="invoice-meta-row">
+              <span>Quotation No.</span>
+              <strong>{quotation.quotationNumber}</strong>
+            </div>
+            <div className="invoice-meta-row">
+              <span>Quotation Date</span>
               <strong>{quotation.quotationDate}</strong>
             </div>
-            <div>
-              <span className="meta-label">Saved On</span>
-              <span>
-                {quotation.createdAt
-                  ? new Date(quotation.createdAt).toLocaleString('en-IN')
-                  : '-'}
-              </span>
+            <div className="invoice-meta-row">
+              <span>Currency</span>
+              <strong>INR (₹)</strong>
             </div>
           </div>
         </div>
@@ -77,7 +97,7 @@ export default function QuotationDetail({
         <div className={`parties-grid ${quotation.companySnapshot?.name ? 'two-cols' : ''}`}>
           {quotation.companySnapshot?.name && (
             <div className="customer-block">
-              <span className="meta-label">Company</span>
+              <span className="meta-label">Issued By (Company)</span>
               <div className="customer-name-large">{quotation.companySnapshot.name}</div>
               <div className="party-subdetails">
                 {quotation.companySnapshot.address && (
@@ -97,8 +117,16 @@ export default function QuotationDetail({
           )}
 
           <div className="customer-block">
-            <span className="meta-label">Prepared For</span>
+            <span className="meta-label">Prepared For (Customer)</span>
             <div className="customer-name-large">{quotation.customerName}</div>
+            <div className="party-subdetails">
+              <div>
+                Saved:{' '}
+                {quotation.createdAt
+                  ? new Date(quotation.createdAt).toLocaleString('en-IN')
+                  : '-'}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -122,13 +150,15 @@ export default function QuotationDetail({
             <tbody>
               {quotation.items.map((item, idx) => (
                 <tr key={item._id || idx}>
-                  <td>{idx + 1}</td>
-                  <td>{item.description}</td>
+                  <td className="row-index-muted">{idx + 1}</td>
+                  <td>
+                    <strong>{item.description}</strong>
+                  </td>
                   <td className="text-right tabular-num">{item.quantity}</td>
                   <td className="text-right tabular-num">
                     {formatINR(item.unitRate)}
                   </td>
-                  <td className="text-right tabular-num">
+                  <td className="text-right tabular-num amount-strong">
                     {formatINR(item.lineAmount)}
                   </td>
                 </tr>
@@ -137,8 +167,16 @@ export default function QuotationDetail({
           </table>
         </div>
 
-        <div className="detail-summary-wrap">
-          <div className="summary-box">
+        <div className="detail-bottom-grid">
+          <div className="invoice-notes-box">
+            <span className="meta-label">Calculation &amp; Tax Notes</span>
+            <p className="muted-small" style={{ margin: '6px 0 0' }}>
+              Subtotal is the sum of line item amounts (Qty × Unit Rate). GST ({quotation.gstRate}%)
+              is applied on Taxable Amount after deducting quotation-level discount.
+            </p>
+          </div>
+
+          <div className="summary-box summary-box-elevated">
             <div className="summary-row">
               <span>Subtotal</span>
               <span className="tabular-num">{formatINR(quotation.subtotal)}</span>

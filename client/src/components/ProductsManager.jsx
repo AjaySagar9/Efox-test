@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatINR } from '../utils/calculations.js';
+import { IconEdit, IconPlus, IconSearch, IconTrash } from './Icons.jsx';
 
 function createEmptyProductRow() {
   return {
@@ -346,7 +347,8 @@ export default function ProductsManager({
             <div className="section-heading-row">
               <h3>Product Rows</h3>
               <button type="button" className="btn btn-outline" onClick={handleAddRow}>
-                + Add Another Product
+                <IconPlus size={15} />
+                <span>Add Another Product</span>
               </button>
             </div>
 
@@ -494,8 +496,10 @@ export default function ProductsManager({
                       <strong>{p.name}</strong>
                       {p.description && <div className="muted-small">{p.description}</div>}
                     </td>
-                    <td>{p.companyId?.name || 'Unknown Company'}</td>
-                    <td className="text-right tabular-num">{formatINR(p.unitRate)}</td>
+                    <td>
+                      <span className="company-pill">{p.companyId?.name || 'Unknown Company'}</span>
+                    </td>
+                    <td className="text-right tabular-num amount-strong">{formatINR(p.unitRate)}</td>
                     <td>{p.unit || 'Unit'}</td>
                     <td className="text-center">
                       <div className="inline-actions">
@@ -504,7 +508,8 @@ export default function ProductsManager({
                           className="btn btn-secondary btn-xs"
                           onClick={() => startEdit(p)}
                         >
-                          Edit
+                          <IconEdit size={13} />
+                          <span>Edit</span>
                         </button>
                         <button
                           type="button"
@@ -512,7 +517,8 @@ export default function ProductsManager({
                           disabled={deletingId === p._id}
                           onClick={() => handleDelete(p)}
                         >
-                          {deletingId === p._id ? '...' : 'Delete'}
+                          <IconTrash size={13} />
+                          <span>{deletingId === p._id ? '...' : 'Delete'}</span>
                         </button>
                       </div>
                     </td>
