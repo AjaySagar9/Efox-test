@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import quotationsRouter from './routes/quotations.js';
+import companiesRouter from './routes/companies.js';
+import productsRouter from './routes/products.js';
 
 export function createApp() {
   const app = express();
@@ -30,6 +32,8 @@ export function createApp() {
   });
 
   app.use('/api/quotations', quotationsRouter);
+  app.use('/api/companies', companiesRouter);
+  app.use('/api/products', productsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Route not found.' });

@@ -74,9 +74,32 @@ export default function QuotationDetail({
           </div>
         </div>
 
-        <div className="customer-block">
-          <span className="meta-label">Prepared For</span>
-          <div className="customer-name-large">{quotation.customerName}</div>
+        <div className={`parties-grid ${quotation.companySnapshot?.name ? 'two-cols' : ''}`}>
+          {quotation.companySnapshot?.name && (
+            <div className="customer-block">
+              <span className="meta-label">Company</span>
+              <div className="customer-name-large">{quotation.companySnapshot.name}</div>
+              <div className="party-subdetails">
+                {quotation.companySnapshot.address && (
+                  <div>{quotation.companySnapshot.address}</div>
+                )}
+                {quotation.companySnapshot.contactNo && (
+                  <div>Contact: {quotation.companySnapshot.contactNo}</div>
+                )}
+                {quotation.companySnapshot.email && (
+                  <div>Email: {quotation.companySnapshot.email}</div>
+                )}
+                {quotation.companySnapshot.gstin && (
+                  <div>GSTIN: {quotation.companySnapshot.gstin}</div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="customer-block">
+            <span className="meta-label">Prepared For</span>
+            <div className="customer-name-large">{quotation.customerName}</div>
+          </div>
         </div>
 
         <div className="table-wrap">

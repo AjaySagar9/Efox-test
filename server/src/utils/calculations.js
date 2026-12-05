@@ -68,12 +68,16 @@ export function validateAndCalculateQuotation(payload = {}) {
 
     if (Object.keys(rowError).length === 0) {
       const lineAmount = roundCurrency(quantity * unitRate);
-      normalizedItems.push({
+      const normalizedItem = {
         description,
         quantity,
         unitRate: roundCurrency(unitRate),
         lineAmount,
-      });
+      };
+      if (typeof item?.productId === 'string' && /^[a-f\d]{24}$/i.test(item.productId)) {
+        normalizedItem.productId = item.productId;
+      }
+      normalizedItems.push(normalizedItem);
     }
   });
 

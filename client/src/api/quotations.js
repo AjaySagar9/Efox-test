@@ -1,38 +1,17 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
-
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
-
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(payload.message || 'Request failed.');
-    error.status = response.status;
-    error.errors = payload.errors || {};
-    error.itemErrors = payload.itemErrors || [];
-    throw error;
-  }
-
-  return payload;
-}
+import { apiRequest } from './client.js';
 
 export async function fetchQuotations() {
-  const data = await request('/quotations');
+  const data = await apiRequest('/quotations');
   return data.quotations || [];
 }
 
 export async function fetchQuotationById(id) {
-  const data = await request(`/quotations/${id}`);
+  const data = await apiRequest(`/quotations/${id}`);
   return data.quotation;
 }
 
 export async function createQuotation(quotationPayload) {
-  const data = await request('/quotations', {
+  const data = await apiRequest('/quotations', {
     method: 'POST',
     body: JSON.stringify(quotationPayload),
   });
@@ -40,7 +19,7 @@ export async function createQuotation(quotationPayload) {
 }
 
 export async function updateQuotation(id, quotationPayload) {
-  const data = await request(`/quotations/${id}`, {
+  const data = await apiRequest(`/quotations/${id}`, {
     method: 'PUT',
     body: JSON.stringify(quotationPayload),
   });
@@ -48,7 +27,7 @@ export async function updateQuotation(id, quotationPayload) {
 }
 
 export async function deleteQuotation(id) {
-  return request(`/quotations/${id}`, {
+  return apiRequest(`/quotations/${id}`, {
     method: 'DELETE',
   });
 }

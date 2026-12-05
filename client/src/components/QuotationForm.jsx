@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ALLOWED_GST_RATES,
   computeQuotationPreview,
@@ -16,19 +16,22 @@ function getTodayDateString() {
 
 function createEmptyItem() {
   return {
+    productId: null,
     description: '',
     quantity: 1,
     unitRate: '',
   };
 }
 
-function createInitialState(editingQuotation) {
+function createInitialState(editingQuotation, preselectedCompanyId = '') {
   if (editingQuotation) {
     return {
+      companyId: editingQuotation.companyId || '',
       customerName: editingQuotation.customerName || '',
       quotationDate: editingQuotation.quotationDate || getTodayDateString(),
       items: editingQuotation.items?.length
         ? editingQuotation.items.map((item) => ({
+            productId: item.productId || null,
             description: item.description,
             quantity: item.quantity,
             unitRate: item.unitRate,
@@ -40,6 +43,7 @@ function createInitialState(editingQuotation) {
   }
 
   return {
+    companyId: preselectedCompanyId || '',
     customerName: '',
     quotationDate: getTodayDateString(),
     items: [createEmptyItem()],
@@ -50,21 +54,40 @@ function createInitialState(editingQuotation) {
 
 export default function QuotationForm({
   editingQuotation,
+  companies = [],
+  products = [],
+  preselectedCompanyId = '',
   onSave,
   onCancelEdit,
+  onOpenCompaniesTab,
+  onOpenProductsTab,
   saving,
 }) {
-  const [form, setForm] = useState(() => createInitialState(editingQuotation));
+  const [form, setForm] = useState(() =>
+    createInitialState(editingQuotation, preselectedCompanyId)
+  );
+  const [selectedProductIds, setSelectedProductIds] = useState([]);
   const [errors, setErrors] = useState({});
   const [itemErrors, setItemErrors] = useState([]);
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
-    setForm(createInitialState(editingQuotation));
+    setForm(createInitialState(editingQuotation, preselectedCompanyId));
+    setSelectedProductIds([]);
     setErrors({});
     setItemErrors([]);
     setSubmitError('');
-  }, [editingQuotation]);
+  }, [editingQuotation, preselectedCompanyId]);
+
+  const selectedCompany = useMemo(
+    () => companies.find((c) => c._id === form.companyId) || null,
+    [companies, form.companyId]
+  );
+
+  const companyProducts = useMemo(() => {
+    if (!form.companyId) return [];
+    return products.filter((p) => (p.companyId?._id || p.companyId) === form.companyId);
+  }, [products, form.companyId]);
 
   const preview = computeQuotationPreview(form.items, form.discount, form.gstRate);
 
@@ -77,6 +100,63 @@ export default function QuotationForm({
       return next;
     });
     setSubmitError('');
+  };
+
+  const handleCompanySelect = (companyId) => {
+    setForm((prev) => ({ ...prev, companyId }));
+    setSelectedProductIds([]);
+    setSubmitError('');
+  };
+
+  const toggleProductSelection = (productId) => {
+    setSelectedProductIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    );
+  };
+
+  const handleSelectAllProducts = () => {
+    if (selectedProductIds.length === companyProducts.length) {
+      setSelectedProductIds([]);
+    } else {
+      setSelectedProductIds(companyProducts.map((p) => p._id));
+    }
+  };
+
+  const appendProductsToItems = (pickedProducts) => {
+    if (!pickedProducts.length) return;
+    const newRows = pickedProducts.map((p) => ({
+      productId: p._id,
+      description: p.name,
+      quantity: 1,
+      unitRate: p.unitRate,
+    }));
+
+    setForm((prev) => {
+      const hasOnlyBlankStarter =
+        prev.items.length === 1 &&
+        !prev.items[0].description.trim() &&
+        (prev.items[0].unitRate === '' || prev.items[0].unitRate === null);
+
+      return {
+        ...prev,
+        items: hasOnlyBlankStarter ? newRows : [...prev.items, ...newRows],
+      };
+    });
+    setItemErrors([]);
+    setErrors((prev) => {
+      if (!prev.items) return prev;
+      const next = { ...prev };
+      delete next.items;
+      return next;
+    });
+  };
+
+  const handleAddSelectedProducts = () => {
+    const picked = companyProducts.filter((p) => selectedProductIds.includes(p._id));
+    appendProductsToItems(picked);
+    setSelectedProductIds([]);
   };
 
   const handleItemChange = (index, field, value) => {
@@ -118,7 +198,8 @@ export default function QuotationForm({
   };
 
   const handleReset = () => {
-    setForm(createInitialState(null));
+    setForm(createInitialState(null, preselectedCompanyId));
+    setSelectedProductIds([]);
     setErrors({});
     setItemErrors([]);
     setSubmitError('');
@@ -137,9 +218,11 @@ export default function QuotationForm({
     }
 
     const payload = {
+      companyId: form.companyId || null,
       customerName: form.customerName.trim(),
       quotationDate: form.quotationDate,
       items: form.items.map((item) => ({
+        ...(item.productId ? { productId: item.productId } : {}),
         description: item.description.trim(),
         quantity: Number(item.quantity),
         unitRate: Number(item.unitRate),
@@ -170,7 +253,7 @@ export default function QuotationForm({
               : 'Create New Quotation'}
           </h2>
           <p className="muted-text">
-            Add products or services, apply discount &amp; GST, and save to MongoDB.
+            Select a company to pick its products, or add custom line items, discount &amp; GST.
           </p>
         </div>
         {editingQuotation && (
@@ -192,11 +275,143 @@ export default function QuotationForm({
       )}
 
       <form onSubmit={handleSubmit} noValidate>
+        <div className="company-picker-panel">
+          <div className="company-picker-top">
+            <div className="form-field" style={{ flex: 1 }}>
+              <label htmlFor="quotationCompany">Select Company (Optional)</label>
+              <select
+                id="quotationCompany"
+                value={form.companyId}
+                onChange={(e) => handleCompanySelect(e.target.value)}
+              >
+                <option value="">-- Custom / No Company Selected --</option>
+                {companies.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name} ({c.contactNo})
+                  </option>
+                ))}
+              </select>
+            </div>
+            {companies.length === 0 && onOpenCompaniesTab && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={onOpenCompaniesTab}
+              >
+                + Add Companies
+              </button>
+            )}
+          </div>
+
+          {selectedCompany && (
+            <div className="selected-company-box">
+              <div className="selected-company-info">
+                <strong>{selectedCompany.name}</strong>
+                <span className="muted-small">
+                  {selectedCompany.address} • Contact: {selectedCompany.contactNo}
+                  {selectedCompany.gstin ? ` • GSTIN: ${selectedCompany.gstin}` : ''}
+                </span>
+              </div>
+
+              <div className="company-products-picker">
+                <div className="picker-header-row">
+                  <span className="picker-title">
+                    Company Products ({companyProducts.length})
+                  </span>
+                  <div className="picker-actions">
+                    {companyProducts.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-xs"
+                          onClick={handleSelectAllProducts}
+                        >
+                          {selectedProductIds.length === companyProducts.length
+                            ? 'Unselect All'
+                            : 'Select All'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-xs"
+                          disabled={selectedProductIds.length === 0}
+                          onClick={handleAddSelectedProducts}
+                        >
+                          Add Selected ({selectedProductIds.length})
+                        </button>
+                      </>
+                    )}
+                    {onOpenProductsTab && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-xs"
+                        onClick={() => onOpenProductsTab(selectedCompany._id)}
+                      >
+                        + Manage Products
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {companyProducts.length === 0 ? (
+                  <p className="muted-small" style={{ margin: '6px 0 0' }}>
+                    No products added for {selectedCompany.name} yet. Click &ldquo;+ Manage Products&rdquo; to add them.
+                  </p>
+                ) : (
+                  <div className="product-chips-list">
+                    {companyProducts.map((product) => {
+                      const checked = selectedProductIds.includes(product._id);
+                      return (
+                        <div
+                          key={product._id}
+                          className={`product-pick-row ${checked ? 'is-checked' : ''}`}
+                        >
+                          <label className="product-pick-label">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleProductSelection(product._id)}
+                            />
+                            <span>
+                              <strong>{product.name}</strong>
+                              <span className="muted-small">
+                                {' '}
+                                — {formatINR(product.unitRate)} / {product.unit || 'Unit'}
+                              </span>
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-xs"
+                            onClick={() => appendProductsToItems([product])}
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="form-grid-2">
           <div className="form-field">
-            <label htmlFor="customerName">
-              Customer Name <span className="required">*</span>
-            </label>
+            <div className="label-with-helper">
+              <label htmlFor="customerName">
+                Customer Name <span className="required">*</span>
+              </label>
+              {selectedCompany && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => handleFieldChange('customerName', selectedCompany.name)}
+                >
+                  Use company name
+                </button>
+              )}
+            </div>
             <input
               id="customerName"
               type="text"
@@ -237,7 +452,7 @@ export default function QuotationForm({
             className="btn btn-outline"
             onClick={handleAddItem}
           >
-            + Add Item
+            + Add Custom Item
           </button>
         </div>
 
@@ -261,7 +476,7 @@ export default function QuotationForm({
               {form.items.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="empty-row">
-                    No items added. Click &ldquo;+ Add Item&rdquo; to add a product or service.
+                    No items added. Select products above or click &ldquo;+ Add Custom Item&rdquo;.
                   </td>
                 </tr>
               ) : (

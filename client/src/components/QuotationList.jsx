@@ -18,7 +18,8 @@ export default function QuotationList({
     return quotations.filter(
       (q) =>
         q.customerName.toLowerCase().includes(query) ||
-        q.quotationNumber.toLowerCase().includes(query)
+        q.quotationNumber.toLowerCase().includes(query) ||
+        (q.companySnapshot?.name || '').toLowerCase().includes(query)
     );
   }, [quotations, search]);
 
@@ -72,6 +73,9 @@ export default function QuotationList({
                     </span>
                   </div>
                   <div className="qt-customer">{q.customerName}</div>
+                  {q.companySnapshot?.name && (
+                    <div className="qt-company-tag">{q.companySnapshot.name}</div>
+                  )}
                   <div className="qt-meta">
                     <span>Date: {q.quotationDate}</span>
                     <span>

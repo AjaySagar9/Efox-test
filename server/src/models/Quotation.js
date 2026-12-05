@@ -3,6 +3,11 @@ import { ALLOWED_GST_RATES } from '../utils/calculations.js';
 
 const lineItemSchema = new mongoose.Schema(
   {
+    productId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Product',
+      default: null,
+    },
     description: {
       type: String,
       required: [true, 'Item description is required'],
@@ -37,6 +42,21 @@ const quotationSchema = new mongoose.Schema(
       required: true,
       unique: true,
       trim: true,
+    },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Company',
+      default: null,
+    },
+    companySnapshot: {
+      type: {
+        name: { type: String, trim: true, default: '' },
+        address: { type: String, trim: true, default: '' },
+        contactNo: { type: String, trim: true, default: '' },
+        email: { type: String, trim: true, default: '' },
+        gstin: { type: String, trim: true, default: '' },
+      },
+      default: null,
     },
     customerName: {
       type: String,

@@ -6,9 +6,24 @@ import {
   fetchQuotations,
   updateQuotation,
 } from './api/quotations.js';
+import {
+  createCompany,
+  deleteCompany,
+  fetchCompanies,
+  updateCompany,
+} from './api/companies.js';
+import {
+  createProductsBatch,
+  deleteProduct,
+  fetchProducts,
+  updateProduct,
+} from './api/products.js';
+import CompaniesManager from './components/CompaniesManager.jsx';
+import ProductsManager from './components/ProductsManager.jsx';
 import QuotationDetail from './components/QuotationDetail.jsx';
 import QuotationForm from './components/QuotationForm.jsx';
 import QuotationList from './components/QuotationList.jsx';
+import Sidebar from './components/Sidebar.jsx';
 
 function getQuotationIdFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -26,15 +41,26 @@ function setQuotationIdInUrl(id) {
 }
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState('quotations'); // 'quotations' | 'companies' | 'products'
+
   const [quotations, setQuotations] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [products, setProducts] = useState([]);
+
   const [listLoading, setListLoading] = useState(true);
+  const [companiesLoading, setCompaniesLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
   const [selectedQuotation, setSelectedQuotation] = useState(null);
   const [editingQuotation, setEditingQuotation] = useState(null);
   const [mode, setMode] = useState('create'); // 'create' | 'edit' | 'view'
+
+  const [selectedCompanyForProducts, setSelectedCompanyForProducts] = useState('');
+  const [preselectedCompanyForQuote, setPreselectedCompanyForQuote] = useState('');
   const [banner, setBanner] = useState(null);
 
   const loadQuotations = useCallback(async () => {
@@ -52,8 +78,39 @@ export default function App() {
     }
   }, []);
 
+  const loadCompanies = useCallback(async () => {
+    setCompaniesLoading(true);
+    try {
+      const list = await fetchCompanies();
+      setCompanies(list);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err.message || 'Failed to load companies.',
+      });
+    } finally {
+      setCompaniesLoading(false);
+    }
+  }, []);
+
+  const loadProducts = useCallback(async () => {
+    setProductsLoading(true);
+    try {
+      const list = await fetchProducts();
+      setProducts(list);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err.message || 'Failed to load products.',
+      });
+    } finally {
+      setProductsLoading(false);
+    }
+  }, []);
+
   const openQuotationById = useCallback(async (id, updateUrl = true) => {
     if (!id) return;
+    setActiveTab('quotations');
     setDetailLoading(true);
     setEditingQuotation(null);
     setMode('view');
@@ -78,11 +135,13 @@ export default function App() {
 
   useEffect(() => {
     loadQuotations();
+    loadCompanies();
+    loadProducts();
     const initialId = getQuotationIdFromUrl();
     if (initialId) {
       openQuotationById(initialId, false);
     }
-  }, [loadQuotations, openQuotationById]);
+  }, [loadQuotations, loadCompanies, loadProducts, openQuotationById]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -128,16 +187,19 @@ export default function App() {
     }
   };
 
-  const handleStartNew = () => {
+  const handleStartNew = (companyId = '') => {
     setBanner(null);
+    setActiveTab('quotations');
     setEditingQuotation(null);
     setSelectedQuotation(null);
+    setPreselectedCompanyForQuote(companyId);
     setMode('create');
     setQuotationIdInUrl(null);
   };
 
   const handleStartEdit = (quotation) => {
     setBanner(null);
+    setActiveTab('quotations');
     setEditingQuotation(quotation);
     setSelectedQuotation(quotation);
     setMode('edit');
@@ -183,24 +245,125 @@ export default function App() {
     }
   };
 
-  return (
-    <div className="app-shell">
-      <header className="top-header no-print">
-        <div className="container header-inner">
-          <div>
-            <h1>Mini Quotation Management</h1>
-            <p className="header-subtitle">
-              Create, calculate (INR + GST), save, and manage customer quotations
-            </p>
-          </div>
-          <button type="button" className="btn btn-primary" onClick={handleStartNew}>
-            + New Quotation
-          </button>
-        </div>
-      </header>
+  const handleSaveCompany = async (payload, existingId) => {
+    setBanner(null);
+    if (existingId) {
+      const updated = await updateCompany(existingId, payload);
+      setBanner({ type: 'success', text: `Company "${updated.name}" updated.` });
+    } else {
+      const created = await createCompany(payload);
+      setBanner({ type: 'success', text: `Company "${created.name}" added.` });
+    }
+    await Promise.all([loadCompanies(), loadProducts()]);
+  };
 
-      <main className="container main-layout">
-        <div className="primary-pane">
+  const handleDeleteCompany = async (company) => {
+    setBanner(null);
+    try {
+      await deleteCompany(company._id);
+      setBanner({
+        type: 'success',
+        text: `Company "${company.name}" and its products deleted.`,
+      });
+      if (selectedCompanyForProducts === company._id) {
+        setSelectedCompanyForProducts('');
+      }
+      if (preselectedCompanyForQuote === company._id) {
+        setPreselectedCompanyForQuote('');
+      }
+      await Promise.all([loadCompanies(), loadProducts()]);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err.message || 'Failed to delete company.',
+      });
+    }
+  };
+
+  const handleAddProductsBatch = async (companyId, productsPayload) => {
+    setBanner(null);
+    const created = await createProductsBatch(companyId, productsPayload);
+    setBanner({
+      type: 'success',
+      text: `${created.length} ${created.length === 1 ? 'product' : 'products'} added successfully.`,
+    });
+    await Promise.all([loadProducts(), loadCompanies()]);
+  };
+
+  const handleUpdateProduct = async (id, payload) => {
+    setBanner(null);
+    const updated = await updateProduct(id, payload);
+    setBanner({ type: 'success', text: `Product "${updated.name}" updated.` });
+    await Promise.all([loadProducts(), loadCompanies()]);
+  };
+
+  const handleDeleteProduct = async (product) => {
+    setBanner(null);
+    try {
+      await deleteProduct(product._id);
+      setBanner({ type: 'success', text: `Product "${product.name}" deleted.` });
+      await Promise.all([loadProducts(), loadCompanies()]);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err.message || 'Failed to delete product.',
+      });
+    }
+  };
+
+  const handleOpenCompanyProducts = (companyId) => {
+    setBanner(null);
+    setSelectedCompanyForProducts(companyId);
+    setActiveTab('products');
+  };
+
+  return (
+    <div className="workspace-shell">
+      <Sidebar
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setBanner(null);
+          setActiveTab(tab);
+        }}
+        counts={{
+          quotations: quotations.length,
+          companies: companies.length,
+          products: products.length,
+        }}
+      />
+
+      <div className="workspace-content">
+        <header className="top-header no-print">
+          <div className="header-inner">
+            <div>
+              <h1>
+                {activeTab === 'quotations'
+                  ? 'Quotation Management'
+                  : activeTab === 'companies'
+                  ? 'Company Directory'
+                  : 'Company Products'}
+              </h1>
+              <p className="header-subtitle">
+                {activeTab === 'quotations'
+                  ? 'Select a company and its products, calculate INR + GST, and save quotations'
+                  : activeTab === 'companies'
+                  ? 'Add multiple companies with address and contact details'
+                  : 'Add multiple products & rates for each saved company'}
+              </p>
+            </div>
+            {activeTab === 'quotations' && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleStartNew('')}
+              >
+                + New Quotation
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="workspace-main">
           {banner && (
             <div
               className={`alert no-print ${
@@ -220,35 +383,71 @@ export default function App() {
             </div>
           )}
 
-          {mode === 'view' ? (
-            <QuotationDetail
-              quotation={selectedQuotation}
-              loading={detailLoading}
-              onEdit={handleStartEdit}
-              onDelete={handleDeleteQuotation}
-              onCreateNew={handleStartNew}
-              deleting={deletingId === selectedQuotation?._id}
-            />
-          ) : (
-            <QuotationForm
-              editingQuotation={mode === 'edit' ? editingQuotation : null}
-              onSave={handleSaveQuotation}
-              onCancelEdit={handleCancelEdit}
-              saving={saving}
+          {activeTab === 'companies' && (
+            <CompaniesManager
+              companies={companies}
+              loading={companiesLoading}
+              onSaveCompany={handleSaveCompany}
+              onDeleteCompany={handleDeleteCompany}
+              onOpenCompanyProducts={handleOpenCompanyProducts}
+              onStartQuotationWithCompany={(companyId) => handleStartNew(companyId)}
             />
           )}
-        </div>
 
-        <QuotationList
-          quotations={quotations}
-          loading={listLoading}
-          selectedId={selectedQuotation?._id}
-          onSelect={(id) => openQuotationById(id, true)}
-          onEdit={handleStartEdit}
-          onDelete={handleDeleteQuotation}
-          deletingId={deletingId}
-        />
-      </main>
+          {activeTab === 'products' && (
+            <ProductsManager
+              companies={companies}
+              products={products}
+              loading={productsLoading}
+              selectedCompanyId={selectedCompanyForProducts}
+              onSelectCompanyId={setSelectedCompanyForProducts}
+              onAddProductsBatch={handleAddProductsBatch}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
+              onGoToCompanies={() => setActiveTab('companies')}
+            />
+          )}
+
+          {activeTab === 'quotations' && (
+            <div className="main-layout">
+              <div className="primary-pane">
+                {mode === 'view' ? (
+                  <QuotationDetail
+                    quotation={selectedQuotation}
+                    loading={detailLoading}
+                    onEdit={handleStartEdit}
+                    onDelete={handleDeleteQuotation}
+                    onCreateNew={() => handleStartNew('')}
+                    deleting={deletingId === selectedQuotation?._id}
+                  />
+                ) : (
+                  <QuotationForm
+                    editingQuotation={mode === 'edit' ? editingQuotation : null}
+                    companies={companies}
+                    products={products}
+                    preselectedCompanyId={preselectedCompanyForQuote}
+                    onSave={handleSaveQuotation}
+                    onCancelEdit={handleCancelEdit}
+                    onOpenCompaniesTab={() => setActiveTab('companies')}
+                    onOpenProductsTab={handleOpenCompanyProducts}
+                    saving={saving}
+                  />
+                )}
+              </div>
+
+              <QuotationList
+                quotations={quotations}
+                loading={listLoading}
+                selectedId={selectedQuotation?._id}
+                onSelect={(id) => openQuotationById(id, true)}
+                onEdit={handleStartEdit}
+                onDelete={handleDeleteQuotation}
+                deletingId={deletingId}
+              />
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
