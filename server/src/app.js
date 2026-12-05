@@ -5,10 +5,22 @@ import quotationsRouter from './routes/quotations.js';
 export function createApp() {
   const app = express();
 
-  const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  const allowedOrigins = [
+    process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : null,
+  ].filter(Boolean);
+
   app.use(
     cors({
-      origin: allowedOrigin,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, true);
+      },
     })
   );
   app.use(express.json());
@@ -29,7 +41,7 @@ export function createApp() {
     if (err.name === 'ValidationError') {
       return res.status(400).json({ message: err.message });
     }
-    res.status(500).json({ message: 'Internal server error.' });
+    res.status(500).json({ message: err.message || 'Internal server error.' });
   });
 
   return app;
